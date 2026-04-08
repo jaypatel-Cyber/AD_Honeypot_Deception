@@ -1,0 +1,62 @@
+[
+  {
+    "id": "evt-001",
+    "event_id": 4625,
+    "event_desc": "Failed Logon",
+    "target_account": "svc_backup_admin",
+    "source_ip": "10.10.0.105",
+    "source_host": "CORP-WS-105",
+    "logon_type": 3,
+    "failure_reason": "Unknown user name or bad password",
+    "timestamp": "2024-01-15T14:23:11Z",
+    "computer": "CORP-DC01",
+    "note": "Simulated: attacker tried extracted honeypot credential via SMB"
+  },
+  {
+    "id": "evt-002",
+    "event_id": 4648,
+    "event_desc": "Logon Using Explicit Credentials",
+    "target_account": "da_helpdesk_tier2",
+    "source_ip": "10.10.0.105",
+    "source_host": "CORP-WS-105",
+    "target_server": "CORP-DC01",
+    "process": "C:\\Windows\\System32\\cmd.exe",
+    "timestamp": "2024-01-15T14:23:45Z",
+    "computer": "CORP-WS-105",
+    "note": "Simulated: attacker used RunAs / Pass-the-Hash with honeypot cred"
+  },
+  {
+    "id": "evt-003",
+    "event_id": 4768,
+    "event_desc": "Kerberos TGT Request",
+    "target_account": "svc_sql_sa",
+    "source_ip": "10.10.0.112",
+    "source_host": "CORP-WS-112",
+    "timestamp": "2024-01-15T14:31:07Z",
+    "computer": "CORP-DC01",
+    "note": "Simulated: Kerberoasting attempt against honeypot SPN"
+  },
+  {
+    "id": "evt-004",
+    "event_id": 4776,
+    "event_desc": "NTLM Authentication Attempt",
+    "target_account": "svc_backup_admin",
+    "source_ip": "10.10.0.118",
+    "source_host": "CORP-WS-118",
+    "timestamp": "2024-01-15T14:35:22Z",
+    "computer": "CORP-DC01",
+    "note": "Simulated: worm attempting lateral movement with extracted vault credential"
+  },
+  {
+    "id": "evt-005",
+    "event_id": 4624,
+    "event_desc": "Successful Logon",
+    "target_account": "admin_jay_temp",
+    "source_ip": "10.10.0.120",
+    "source_host": "CORP-WS-120",
+    "logon_type": 10,
+    "timestamp": "2024-01-15T14:42:55Z",
+    "computer": "CORP-DC01",
+    "note": "CRITICAL: Successful honeypot logon — attacker achieved access"
+  }
+]

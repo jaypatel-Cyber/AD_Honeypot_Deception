@@ -1,0 +1,75 @@
+title: Canary File or Registry Key Access
+id: b7f4c2e8-1a3d-4b9f-8c6e-2d5f9a0b1c3e
+status: production
+description: |
+    Detects access to honeypot canary files or registry keys deployed by the
+    deception technology suite. These files are placed in high-value-looking
+    locations but serve no operational purpose. Access indicates attacker recon
+    or credential harvesting activity.
+
+    Covers:
+      - File system audit events (4663) for canary files
+      - Registry audit events (4663/4657) for honeypot registry markers
+      - Process creation events showing suspicious access patterns
+author: Jay Patel
+date: 2024-01-15
+modified: 2024-01-15
+references:
+    - https://attack.mitre.org/techniques/T1083/
+    - https://attack.mitre.org/techniques/T1552/001/
+    - https://attack.mitre.org/techniques/T1135/
+tags:
+    - attack.discovery
+    - attack.credential_access
+    - attack.t1083
+    - attack.t1552.001
+    - attack.t1135
+    - deception.canary
+logsource:
+    product: windows
+    service: security
+detection:
+    selection_file_access:
+        EventID: 4663
+        ObjectType: 'File'
+        ObjectName|contains:
+            - 'IT_Admin_Passwords_TEMP.txt'
+            - 'VPN_Credentials_Backup.txt'
+            - 'DomainAdmins_Export.csv'
+            - 'Q4_2024_Financial_Projections'
+            - 'DeceptionAssets'
+    selection_registry_access:
+        EventID:
+            - 4663
+            - 4657
+        ObjectName|contains:
+            - 'HoneypotCreds'
+            - 'SpecialAccounts\\HoneypotCreds'
+    selection_process_access:
+        EventID: 4688
+        NewProcessName|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\wscript.exe'
+            - '\cscript.exe'
+        CommandLine|contains:
+            - 'IT_Admin_Passwords'
+            - 'VPN_Credentials_Backup'
+            - 'DomainAdmins_Export'
+    filter_legitimate:
+        # Exclude backup agents and AV scanning — tune per environment
+        ProcessName|contains:
+            - 'MsMpEng.exe'
+            - 'SenseCncProxy'
+    condition: (selection_file_access OR selection_registry_access OR selection_process_access) AND NOT filter_legitimate
+falsepositives:
+    - Backup software scanning all files (tune the filter_legitimate section)
+    - Security scanner performing authorized file enumeration
+level: high
+fields:
+    - EventID
+    - ObjectName
+    - SubjectUserName
+    - ProcessName
+    - AccessMask
+    - IpAddress

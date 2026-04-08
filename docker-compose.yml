@@ -1,0 +1,135 @@
+# Author: Jay Patel
+# docker-compose.yml
+# Simulated Active Directory lab environment for honeypot deception technology.
+#
+# Services:
+#   ad-dc          — Samba 4 Active Directory Domain Controller
+#   canary-server  — Python canary token HTTP listener
+#   monitor        — Credential monitor (simulation mode)
+#   syslog-ng      — Syslog aggregator for centralized event logging
+#
+# Usage: docker-compose up -d
+#        docker-compose logs -f canary-server
+
+version: "3.9"
+
+networks:
+  corp_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.0.0/24
+          gateway: 10.10.0.1
+
+volumes:
+  samba_data:
+  samba_config:
+  canary_logs:
+  syslog_data:
+
+services:
+
+  # ── Samba Active Directory Domain Controller ────────────────────────────
+  ad-dc:
+    image: diegogslomp/samba-ad-dc:latest
+    container_name: corp-dc01
+    hostname: CORP-DC01
+    networks:
+      corp_net:
+        ipv4_address: 10.10.0.10
+    ports:
+      - "389:389"     # LDAP
+      - "636:636"     # LDAPS
+      - "88:88/udp"   # Kerberos
+      - "445:445"     # SMB
+      - "3268:3268"   # Global Catalog
+    environment:
+      REALM:      ${SAMBA_REALM:-CORP.LOCAL}
+      WORKGROUP:  ${SAMBA_WORKGROUP:-CORP}
+      ADMIN_PASSWORD: ${SAMBA_ADMIN_PASSWORD:-LabAdmin@2024!}
+    volumes:
+      - samba_data:/var/lib/samba
+      - samba_config:/etc/samba
+    healthcheck:
+      test: ["CMD", "smbclient", "-L", "localhost", "-U", "Administrator%${SAMBA_ADMIN_PASSWORD:-LabAdmin@2024!}", "-N"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  # ── Canary Token HTTP Listener ───────────────────────────────────────────
+  canary-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: canary-server
+    hostname: canary-server
+    networks:
+      corp_net:
+        ipv4_address: 10.10.0.20
+    ports:
+      - "${CANARY_PORT:-8888}:8888"
+    environment:
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL:   ${SLACK_WEBHOOK_URL:-}
+      CANARY_PORT:         "8888"
+      CANARY_LOG_PATH:     "/app/logs/canary_hits.jsonl"
+    volumes:
+      - canary_logs:/app/logs
+      - ./deception:/app/deception:ro
+      - ./sample_data:/app/sample_data:ro
+    command: ["python", "/app/deception/canary_listener.py", "--bind", "0.0.0.0", "--port", "8888"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8888/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      ad-dc:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Credential Monitor (Simulation Mode) ────────────────────────────────
+  monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cred-monitor
+    hostname: cred-monitor
+    networks:
+      corp_net:
+        ipv4_address: 10.10.0.21
+    environment:
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL:   ${SLACK_WEBHOOK_URL:-}
+      POLL_INTERVAL:       ${POLL_INTERVAL:-30}
+      CANARY_LOG_PATH:     "/app/logs/canary_hits.jsonl"
+    volumes:
+      - canary_logs:/app/logs
+      - ./deception:/app/deception:ro
+      - ./sample_data:/app/sample_data:ro
+    command:
+      - python
+      - /app/deception/credential_monitor.py
+      - --poll-interval
+      - "30"
+      - --sim-log
+      - /app/sample_data/sample_event_log.json
+    depends_on:
+      - canary-server
+    restart: unless-stopped
+
+  # ── Syslog aggregator for centralized event collection ──────────────────
+  syslog-ng:
+    image: balabit/syslog-ng:latest
+    container_name: syslog-ng
+    networks:
+      corp_net:
+        ipv4_address: 10.10.0.30
+    ports:
+      - "514:514/udp"
+      - "601:601/tcp"
+    volumes:
+      - syslog_data:/var/log/syslog-ng
+    restart: unless-stopped

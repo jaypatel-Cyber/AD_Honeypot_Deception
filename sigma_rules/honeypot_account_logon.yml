@@ -1,0 +1,59 @@
+title: Honeypot Account Logon Attempt
+id: a3e91d7f-5c2b-4f88-9e1a-0b6c3d8e2f45
+status: production
+description: |
+    Detects any logon attempt (success or failure) against known honeypot/deception
+    accounts. These accounts have no legitimate users and are planted specifically
+    to detect credential theft and lateral movement. Any hit is a high-confidence
+    indicator of compromise.
+author: Jay Patel
+date: 2024-01-15
+modified: 2024-01-15
+references:
+    - https://attack.mitre.org/techniques/T1078/002/
+    - https://attack.mitre.org/techniques/T1003/001/
+tags:
+    - attack.credential_access
+    - attack.lateral_movement
+    - attack.t1078.002
+    - attack.t1003.001
+    - deception.honeypot
+logsource:
+    product: windows
+    service: security
+detection:
+    selection_event_ids:
+        EventID:
+            - 4624    # Successful logon
+            - 4625    # Failed logon
+            - 4648    # Logon with explicit credentials
+            - 4768    # Kerberos TGT request
+            - 4769    # Kerberos service ticket request
+            - 4776    # NTLM auth attempt
+    selection_honeypot_accounts:
+        # Must match accounts planted by Deploy-HoneypotCredentials.ps1
+        TargetUserName|contains:
+            - 'svc_backup_admin'
+            - 'da_helpdesk_tier2'
+            - 'admin_jay_temp'
+            - 'svc_sql_sa'
+            - 'emerg_da'
+    filter_system:
+        # Exclude local SYSTEM and NETWORK SERVICE to avoid false positives
+        SubjectUserName:
+            - 'SYSTEM'
+            - 'NETWORK SERVICE'
+            - 'LOCAL SERVICE'
+    condition: (selection_event_ids AND selection_honeypot_accounts) AND NOT filter_system
+falsepositives:
+    - None expected — these accounts have no legitimate users by design
+level: critical
+fields:
+    - EventID
+    - TargetUserName
+    - IpAddress
+    - WorkstationName
+    - LogonType
+    - FailureReason
+    - SubjectUserName
+    - ProcessName

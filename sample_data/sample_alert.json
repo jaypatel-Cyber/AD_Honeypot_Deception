@@ -1,0 +1,40 @@
+{
+  "type": "credential_use_attempt",
+  "severity": "critical",
+  "account": "CORP\\svc_backup_admin",
+  "source_ip": "10.10.0.105",
+  "source_host": "CORP-WS-105",
+  "mitre_technique": "T1078.002",
+  "event_id": 4625,
+  "event_desc": "Failed Logon",
+  "timestamp": "2024-01-15T14:23:11Z",
+  "raw": {
+    "record_number": 80124,
+    "event_id": 4625,
+    "source": "Microsoft-Windows-Security-Auditing",
+    "logon_type": 3,
+    "failure_reason": "Unknown user name or bad password",
+    "workstation_name": "CORP-WS-105",
+    "ip_address": "10.10.0.105",
+    "ip_port": "49812"
+  },
+  "enrichment": {
+    "enriched_at": "2024-01-15T14:23:12Z",
+    "rdns": "corp-ws-105.corp.local",
+    "geoip": {
+      "status": "private",
+      "note": "RFC-1918 internal address"
+    },
+    "abuseipdb": {
+      "available": false,
+      "note": "Set ABUSEIPDB_API_KEY to enable"
+    },
+    "mitre_detail": {
+      "phase": "Defense Evasion / Persistence",
+      "tactic": "TA0005",
+      "description": "Domain Account Abuse"
+    },
+    "attack_stage": "Lateral Movement Attempt — failed logon with stolen honeypot credential",
+    "severity_reason": null
+  }
+}

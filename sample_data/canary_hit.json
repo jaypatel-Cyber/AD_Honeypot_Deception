@@ -1,0 +1,23 @@
+[
+  {
+    "token_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "file": "C:\\Users\\Public\\Desktop\\IT_Admin_Passwords_TEMP.txt",
+    "mitre": "T1552.001",
+    "deployed_at": "2024-01-15T08:00:00Z",
+    "active": true
+  },
+  {
+    "token_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "file": "C:\\Users\\Public\\Documents\\Q4_2024_Financial_Projections.lnk",
+    "mitre": "T1204.001",
+    "deployed_at": "2024-01-15T08:00:00Z",
+    "active": true
+  },
+  {
+    "token_id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "file": "C:\\Users\\Public\\Downloads\\DomainAdmins_Export.csv",
+    "mitre": "T1087.002",
+    "deployed_at": "2024-01-15T08:00:00Z",
+    "active": true
+  }
+]

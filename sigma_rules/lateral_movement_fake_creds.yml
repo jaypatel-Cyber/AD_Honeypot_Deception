@@ -1,0 +1,105 @@
+title: Lateral Movement Using Honeypot Credentials (SMB / RDP / WMI)
+id: c9d0e1f2-3a4b-5c6d-7e8f-9a0b1c2d3e4f
+status: production
+description: |
+    Detects lateral movement attempts using honeypot credentials extracted from
+    Windows Credential Manager or canary files. Correlates:
+      - SMB Tree Connect (Event 5140) to admin shares using honeypot accounts
+      - Explicit credential use (Event 4648) from a non-privileged source process
+      - Kerberos TGT/TGS requests (4768/4769) for honeypot SPNs
+      - WMI remote execution (4688) spawned under a honeypot identity
+
+    A hit on this rule strongly indicates a credential dump + lateral movement
+    kill chain is in progress.
+author: Jay Patel
+date: 2024-01-15
+modified: 2024-01-15
+references:
+    - https://attack.mitre.org/techniques/T1021/002/
+    - https://attack.mitre.org/techniques/T1078/002/
+    - https://attack.mitre.org/techniques/T1558/003/
+tags:
+    - attack.lateral_movement
+    - attack.credential_access
+    - attack.t1021.002
+    - attack.t1078.002
+    - attack.t1558.003
+    - deception.honeypot
+logsource:
+    product: windows
+    service: security
+detection:
+    # ── Pattern 1: SMB access to admin share with honeypot account ──────────
+    selection_smb_admin_share:
+        EventID: 5140
+        ShareName:
+            - '\\*\ADMIN$'
+            - '\\*\C$'
+            - '\\*\IPC$'
+        SubjectUserName|contains:
+            - 'svc_backup_admin'
+            - 'da_helpdesk_tier2'
+            - 'svc_sql_sa'
+            - 'emerg_da'
+
+    # ── Pattern 2: Explicit credential logon (4648) to lateral target ───────
+    selection_explicit_logon:
+        EventID: 4648
+        TargetUserName|contains:
+            - 'svc_backup_admin'
+            - 'da_helpdesk_tier2'
+            - 'svc_sql_sa'
+            - 'emerg_da'
+        TargetServerName|contains:
+            - 'CORP-DC'
+            - 'CORP-FILE'
+            - 'CORP-SQL'
+            - 'CORP-ADMIN'
+
+    # ── Pattern 3: Kerberos requests for honeypot SPNs ───────────────────────
+    selection_kerberos:
+        EventID:
+            - 4768
+            - 4769
+        TargetUserName|contains:
+            - 'svc_backup_admin'
+            - 'da_helpdesk_tier2'
+            - 'svc_sql_sa'
+
+    # ── Pattern 4: WMI / PsExec spawned under honeypot identity ─────────────
+    selection_wmi_spawn:
+        EventID: 4688
+        SubjectUserName|contains:
+            - 'svc_backup_admin'
+            - 'da_helpdesk_tier2'
+        NewProcessName|endswith:
+            - '\wmiprvse.exe'
+            - '\psexesvc.exe'
+            - '\cmd.exe'
+            - '\powershell.exe'
+
+    filter_dc_self:
+        # Exclude domain controller account management on the DC itself
+        ComputerName|endswith: 'CORP-DC01'
+        SubjectUserName|endswith: '$'
+
+    condition: (
+        selection_smb_admin_share OR
+        selection_explicit_logon OR
+        selection_kerberos OR
+        selection_wmi_spawn
+        ) AND NOT filter_dc_self
+
+falsepositives:
+    - None expected for honeypot accounts — these identities have no legitimate users
+level: critical
+fields:
+    - EventID
+    - SubjectUserName
+    - TargetUserName
+    - IpAddress
+    - WorkstationName
+    - ShareName
+    - TargetServerName
+    - NewProcessName
+    - ProcessId
