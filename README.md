@@ -1,4 +1,4 @@
-# Project 5 — Active Directory Honeypot & Deception Technology
+# Active Directory Honeypot & Deception Technology
 
 | | |
 |---|---|
